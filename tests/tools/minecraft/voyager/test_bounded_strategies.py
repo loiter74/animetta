@@ -371,7 +371,10 @@ def test_smelt_switches_to_underground_coal_fuel_when_logs_are_out_of_reach() ->
     collect = strategy.propose(state, underground({}))
     assert collect.kind == "execute" and collect.capability == "collect"
     assert collect.parameters == {"block_type": "coal_ore", "count": 6}
-    assert collect.maximum_cost.max_blocks_changed == 14
+    # The coal batch digs through rock like the workflow's own iron-ore
+    # batches: it reserves the same tunneling and fall envelope.
+    assert collect.maximum_cost.max_blocks_changed == 192
+    assert collect.maximum_cost.max_damage_taken == 6.0
     # Provisioning settles without advancing the plan past the smelt step.
     state = strategy.accept_result(state, {})
     assert state["step_index"] == next(

@@ -44,7 +44,12 @@ class TestReconsolidationClient:
         assert result is None
 
     def test_singleton_set_get(self):
-        client = ReconsolidationClient(api_key="sk-test")
+        # Patched like the availability test above: constructing a real
+        # AsyncOpenAI wraps an httpx client whose trust_env parsing of the
+        # Windows system proxy bypass list (bare `::1`) raises InvalidURL
+        # on machines with a system proxy configured.
+        with patch("animetta.memory.v2.reconsolidation.AsyncOpenAI"):
+            client = ReconsolidationClient(api_key="sk-test")
         set_reconsolidation_client(client)
         assert get_reconsolidation_client() is client
         set_reconsolidation_client(None)

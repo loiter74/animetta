@@ -187,9 +187,13 @@ class FallbackStrategy:
             maximum_cost=BudgetUsage(
                 max_actions=1,
                 max_travel_distance=192,
-                # One dig per ore plus the runtime's two-block stopping reserve.
-                max_blocks_changed=2 * (required - coal) + 2,
-                max_damage_taken=1.0,
+                # Underground ore batches dig through the surrounding rock to
+                # reach the vein, so they reserve the same tunneling envelope
+                # (and fall allowance) as the workflow's own iron-ore collect
+                # step; a two-block-per-ore formula starves the runtime guard
+                # long before any coal is reached.
+                max_blocks_changed=192,
+                max_damage_taken=6.0,
             ),
         )
 
