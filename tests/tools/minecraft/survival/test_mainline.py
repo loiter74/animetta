@@ -144,7 +144,10 @@ def test_workstation_reservations_fit_unchanged_iron_budget_and_leave_a_local_ta
     assert workflow is not None
     assert iron.budget.max_travel_distance == 704
     assert iron.budget.max_blocks_changed == 448
-    assert pickaxe.budget.max_travel_distance == pickaxe.budget.max_blocks_changed == 0
+    # The pickaxe is a 3x3 recipe: the objective keeps zero-damage pure-craft
+    # semantics but carries a small placement budget so the runtime can put
+    # down a crafting table from inventory when none is within reach.
+    assert pickaxe.budget.max_travel_distance == pickaxe.budget.max_blocks_changed == 8
     assert len(mission.objectives) == 15
     assert [step.capability for step in workflow.steps[-3:]] == ["collect", "craft", "smelt"]
     assert workflow.steps[-2].parameters["recipe"] == "furnace"
@@ -700,9 +703,9 @@ def test_mainline_default_resume_keeps_full_chain_and_total_budget() -> None:
     ]
     assert mission.objectives[0].dependencies == ()
     assert mission.budget.max_actions == 156
-    assert mission.budget.max_travel_distance == 3_840
+    assert mission.budget.max_travel_distance == 3_864
     assert mission.budget.max_damage_taken == 18  # iron mining fall allowance + lava burn
-    assert mission.budget.max_blocks_changed == 1_070
+    assert mission.budget.max_blocks_changed == 1_094
 
 
 def test_casting_preparation_reserves_iron_before_lava_harvest() -> None:
@@ -1310,7 +1313,7 @@ def test_snow_clearance_reservations_fit_the_cast_portal_limits() -> None:
     assert mission.objectives[-1].budget.max_actions == 20
     assert mission.objectives[-1].budget.max_blocks_changed == 30
     assert mission.budget.max_actions == 156
-    assert mission.budget.max_blocks_changed == 1_070
+    assert mission.budget.max_blocks_changed == 1_094
 
 
 def test_water_pool_is_a_single_typed_capability_step() -> None:

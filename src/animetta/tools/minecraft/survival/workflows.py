@@ -296,7 +296,13 @@ def nether_preparation_workflows() -> tuple[WorkflowDefinition, ...]:
             target="iron_pickaxe",
             steps=(
                 _step("craft", {"recipe": "stick", "count": 4}),
-                _step("craft", {"recipe": "iron_pickaxe", "count": 1}),
+                # The pickaxe needs a 3x3 grid: when no crafting table is
+                # within reach (the bot often stands far from the iron-kit
+                # workstation after coal mining), the runtime places one
+                # from inventory — which needs a small placement budget.
+                _step(
+                    "craft", {"recipe": "iron_pickaxe", "count": 1}, travel=8, blocks=8, damage=0.0
+                ),
             ),
             checkpoints=(
                 _inventory_checkpoint({"stick": 2}, {"iron_pickaxe": 1}),
@@ -320,7 +326,12 @@ def nether_preparation_workflows() -> tuple[WorkflowDefinition, ...]:
             workflow_id="survival:cauldron",
             intent="craft",
             target="cauldron",
-            steps=(_step("craft", {"recipe": "cauldron", "count": 1}),),
+            # A 3x3 recipe: the runtime may need to place a crafting table
+            # from inventory near the bot, so the step carries a placement
+            # budget (the objective stays a zero-damage pure craft).
+            steps=(
+                _step("craft", {"recipe": "cauldron", "count": 1}, travel=8, blocks=8, damage=0.0),
+            ),
             checkpoints=(_inventory_checkpoint({"cauldron": 1}),),
         ),
         WorkflowDefinition(
@@ -362,7 +373,11 @@ def nether_preparation_workflows() -> tuple[WorkflowDefinition, ...]:
             workflow_id="survival:bucket-stock",
             intent="craft",
             target="bucket",
-            steps=(_step("craft", {"recipe": "bucket", "count": 10}),),
+            # Same 3x3 crafting-table provisioning as the other table
+            # recipes; a pure craft objective stays zero-damage.
+            steps=(
+                _step("craft", {"recipe": "bucket", "count": 10}, travel=8, blocks=8, damage=0.0),
+            ),
             checkpoints=(_inventory_checkpoint({"bucket": 10}),),
         ),
         WorkflowDefinition(

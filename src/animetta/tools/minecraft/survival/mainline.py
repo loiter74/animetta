@@ -60,16 +60,16 @@ def build_nether_portal_mission(
         # + flint&steel 1 + cauldron 7: holding ten lava buckets at once plus
         # the water bucket requires eleven buckets' worth of iron ingots.
         ("iron", "acquire", "nether_iron_kit", 44, 54, 704, 448),
-        ("iron-pickaxe", "craft", "iron_pickaxe", 1, 3, 0, 0),
+        ("iron-pickaxe", "craft", "iron_pickaxe", 1, 3, 8, 8),
         ("water-bucket", "acquire", "water_bucket", 1, 4, 128, 8),
         ("ignition", "craft", "flint_and_steel", 1, 8, 128, 64),
-        ("cauldron", "craft", "cauldron", 1, 3, 0, 0),
+        ("cauldron", "craft", "cauldron", 1, 3, 8, 8),
         ("dripstone", "acquire", "pointed_dripstone", 1, 8, 192, 8),
         ("portal-mold", "acquire", "dirt", 32, 8, 192, 48),
         ("deepslate", "acquire", "cobbled_deepslate", 4, 8, 256, 16),
         # Ten empty buckets so the lava supply can accumulate ten full
         # lava buckets at once (the water bucket is kept separate).
-        ("bucket-stock", "craft", "bucket", 10, 2, 0, 0),
+        ("bucket-stock", "craft", "bucket", 10, 2, 8, 8),
         # Hybrid acquisition: scoop from scouted natural lava first (each
         # scoop explores when no lava is nearby and no-ops gracefully),
         # then drip-farm harvests cover the remainder across retries.

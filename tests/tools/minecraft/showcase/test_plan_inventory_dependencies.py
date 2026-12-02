@@ -21,6 +21,23 @@ def reference() -> MissionSpec:
     )
 
 
+def legacy_zero_block_pickaxe(mission: MissionSpec) -> MissionSpec:
+    # The reference chain now self-provisions its crafting table (the pickaxe
+    # objective carries a small placement budget after the e2e lesson that a
+    # zero-block craft stranded away from its table is unexecutable). Restore
+    # the legacy zero-block envelope on both the reference and the plan so the
+    # workstation-access rule keeps being exercised exactly as before.
+    objectives = []
+    for objective in mission.objectives:
+        if objective.objective_id == "iron-pickaxe":
+            budget = objective.budget.model_copy(
+                update={"max_travel_distance": 0.0, "max_blocks_changed": 0}
+            )
+            objective = objective.model_copy(update={"budget": budget})
+        objectives.append(objective)
+    return mission.model_copy(update={"objectives": tuple(objectives)})
+
+
 def missing_iron(mission: MissionSpec) -> MissionSpec:
     # Shape of the retained real-model failure: water precedes iron acquisition.
     data = mission.model_dump(mode="json")
@@ -111,7 +128,7 @@ def test_iron_can_return_to_the_same_shore_using_another_authorized_travel_goal(
     ],
 )
 def test_zero_block_craft_keeps_local_workstation_access_in_scheduled_order(mode: str) -> None:
-    mission = reference()
+    mission = legacy_zero_block_pickaxe(reference())
     data = mission.model_dump(mode="json")
     detaches_water = mode in {"mobile_workflow", "completed_mobile_workflow", "multiple_movers"}
     changes = {
