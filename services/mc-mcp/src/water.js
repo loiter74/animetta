@@ -253,6 +253,9 @@ export async function approachWaterSources(bot, sources, context, wait) {
     }
     if (result?.status !== 'success') fail('WATER_TARGET_UNREACHABLE', '现有规划范围内没有找到通向安全岸边的完整路径。', {
       planning_status: result?.status ?? null, candidate_standings: candidates.size,
+      candidate_samples: [...candidates.keys()].slice(0, 5),
+      bot_position: bot.entity.position.floored().toString(),
+      movements: { canDig: movements.canDig, allow1by1towers: movements.allow1by1towers },
     });
     const end = result.path.at(-1) ?? bot.entity.position.floored();
     const target = candidates.get(new Vec3(Math.floor(end.x), Math.floor(end.y), Math.floor(end.z)).toString());

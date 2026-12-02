@@ -1042,10 +1042,39 @@ async function _ensureCraftingTable(mcData, context = {}) {
     }
   };
 
+  // Forensics for "why did local table provisioning fail": surfaced in the
+  // NO_CRAFTING_TABLE details so failed crafts stop looking like opaque
+  // BUDGET_EXHAUSTED navigation pre-check failures.
+  const inventoryItems = bot.inventory.items();
+  const countItem = name => inventoryItems
+    .filter(i => i.name === name)
+    .reduce((sum, i) => sum + i.count, 0);
+  let planksTotal = 0;
+  try {
+    inventoryItems.forEach(i => {
+      if (PLANK_ALIASES.has(i.name)) planksTotal += i.count;
+    });
+  } catch (e) {}
+  const diagnostics = {
+    nearby_table: false,
+    table_item: countItem('crafting_table'),
+    planks_total: planksTotal,
+    planks_crafted_table: false,
+    offset_attempts: 0,
+    offset_errors: [],
+    face_attempts: 0,
+    far_table: null,
+    far_distance: null,
+    travel_budget: context.budget?.max_travel_distance ?? null,
+  };
+
   // First: find existing crafting table within 5 blocks (close enough to interact)
   try {
     const veryClose = bot.findBlock({ matching: mcData.blocksByName.crafting_table.id, maxDistance: 5 });
-    if (veryClose) return veryClose;
+    if (veryClose) {
+      diagnostics.nearby_table = true;
+      return veryClose;
+    }
   } catch (e) {}
 
   if (context.budget?.max_blocks_changed === 0) {
@@ -1065,9 +1094,16 @@ async function _ensureCraftingTable(mcData, context = {}) {
           await bot.craft(recipes[0], 1, null);
           await operationWait(500);
           tableItem = bot.inventory.items().find(i => i.name === 'crafting_table');
+          if (tableItem) diagnostics.planks_crafted_table = true;
+        } else {
+          diagnostics.planks_crafted_table = false;
         }
       }
-    } catch (e) {}
+    } catch (e) {
+      if (diagnostics.offset_errors.length < 3) {
+        diagnostics.offset_errors.push(`planks-craft: ${e.message}`);
+      }
+    }
   }
   if (tableItem) {
     const placementBudget = createCraftingTablePlacementBudget();
@@ -1075,6 +1111,7 @@ async function _ensureCraftingTable(mcData, context = {}) {
     const pos = bot.entity.position;
     const offsets = [[1, -1, 0], [-1, -1, 0], [0, -1, 1], [0, -1, -1], [0, -1, 0]];
     for (const [dx, dy, dz] of offsets) {
+      diagnostics.offset_attempts++;
       const bx = Math.floor(pos.x) + dx;
       const by = Math.floor(pos.y) + dy;
       const bz = Math.floor(pos.z) + dz;
@@ -1120,6 +1157,9 @@ async function _ensureCraftingTable(mcData, context = {}) {
           const placed = bot.findBlock({ matching: mcData.blocksByName.crafting_table.id, maxDistance: 5 });
           if (placed) return placed;
         } catch (e) {
+          if (diagnostics.offset_errors.length < 3) {
+            diagnostics.offset_errors.push(`offset[${dx},${dy},${dz}]: ${e.message}`);
+          }
           const placed = await recoverPlacedCraftingTableAfterTimeout({
             error: e,
             findPlaced: () => bot.findBlock({
@@ -1148,6 +1188,7 @@ async function _ensureCraftingTable(mcData, context = {}) {
           const targetBlock = bot.blockAt(targetPos);
           if (!targetBlock || targetBlock.name !== 'air') continue;
           for (const face of faces) {
+            diagnostics.face_attempts++;
             const refPos = targetPos.minus(face);
             const refBlock = bot.blockAt(refPos);
             if (!isFullCubeReference(refBlock)) continue;
@@ -1178,7 +1219,30 @@ async function _ensureCraftingTable(mcData, context = {}) {
   }
 
   // Last: recover a previously placed table, including surface tables above
-  // the mining shaft.
+  // the mining shaft. Bound this by the step's travel budget first: without
+  // this gate the far navigation fires a guard travel pre-check that surfaces
+  // as a misleading BUDGET_EXHAUSTED instead of the real workstation problem.
+  const nearestTable = bot.findBlock({
+    matching: mcData.blocksByName.crafting_table.id,
+    maxDistance: 128,
+  });
+  if (nearestTable) {
+    const farDistance = nearestTable.position.distanceTo(bot.entity.position);
+    diagnostics.far_table = nearestTable.position.toString();
+    diagnostics.far_distance = Math.round(farDistance * 100) / 100;
+  }
+  const travelBudget = context.budget?.max_travel_distance;
+  if (
+    nearestTable
+    && typeof travelBudget === 'number'
+    && diagnostics.far_distance + 2 > travelBudget
+  ) {
+    throw craftError(
+      '附近无法放置工作台，最近的工作台又超出本步移动预算，无法前往。',
+      'NO_CRAFTING_TABLE',
+      { details: diagnostics },
+    );
+  }
   try {
     const far = await findReachableCraftingTable({
       bot,
