@@ -167,6 +167,70 @@ async def test_runtime_termination_requires_owner_exit_and_preserves_unknown_ste
     assert not (await repository.recover_startup(occurred_at_ms=103)).quarantined
 
 
+async def test_runtime_termination_accepts_replaced_runtime_for_orphaned_steps() -> None:
+    """A replaced runtime generation still counts as termination evidence.
+
+    Incident shape: the MCP service replaces its runtime (new manifest id)
+    while a command's steps still reference the old generation. A stopped
+    acknowledgement for the current runtime plus the step-level runtime match
+    proves the orphaned runtime can no longer execute, so the blocked-unknown
+    command must be cancellable and the controller must un-quarantine.
+    """
+    repository = InMemoryCommandJournal()
+    api = gateway(repository)
+    replaced_runtime = "AnimettaBot@127.0.0.1:25565:24344:1796229009362"
+    assert replaced_runtime != MANIFEST.runtime_instance_id
+    handle = await api.execute(caller_scope="owner", request=atomic_request())
+    running = await repository.transition(
+        handle.command_id,
+        expected_version=0,
+        target=CommandState.RUNNING,
+        reason_code="DISPATCHED",
+        actor="test",
+        occurred_at_ms=101,
+    )
+    await repository.reserve_step(
+        StepRecord(
+            step_id="orphaned-step",
+            command_id=handle.command_id,
+            ordinal=1,
+            strategy_state_hash="a" * 64,
+            capability="collect",
+            params_hash="b" * 64,
+            params={"count": 1},
+            correlation_id="orphan-correlation",
+            runtime_instance_id=replaced_runtime,
+            state="dispatched",
+            reservation={"max_actions": 1},
+            before_observation_hash="c" * 64,
+        )
+    )
+    await repository.transition(
+        handle.command_id,
+        expected_version=running.state_version,
+        target=CommandState.BLOCKED_UNKNOWN,
+        reason_code="RECOVERY_INCOMPLETE",
+        actor="test",
+        occurred_at_ms=102,
+    )
+    with pytest.raises(ValueError, match="RUNTIME_TERMINATION_NOT_CONFIRMED"):
+        await api.record_runtime_termination(
+            caller_scope="owner",
+            runtime_instance_id=replaced_runtime,
+            acknowledgement={"state": "ready", "bot": {"state": "running"}},
+        )
+    cancelled = await api.record_runtime_termination(
+        caller_scope="owner",
+        runtime_instance_id=replaced_runtime,
+        acknowledgement={"state": "stopped", "bot": {"state": "stopped"}},
+    )
+    assert cancelled == (handle.command_id,)
+    command = await repository.get_command(handle.command_id)
+    assert command is not None and command.state is CommandState.CANCELLED
+    assert command.terminal_result["output"]["runtime_replaced"] is True
+    assert not (await repository.recover_startup(occurred_at_ms=103)).quarantined
+
+
 async def test_execute_injects_scope_clamps_budget_and_accepts_asynchronously() -> None:
     repository = InMemoryCommandJournal()
     service = gateway(repository)

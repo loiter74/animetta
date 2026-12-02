@@ -355,15 +355,24 @@ class VoyagerGateway:
 
         Original unknown receipts and reservations remain immutable. Termination
         proves that execution stopped, never that a past action succeeded.
+
+        The recorded runtime may have already been replaced by a newer manifest
+        generation: a stopped acknowledgement for the current runtime plus a
+        step-level runtime match proves the step's runtime can no longer be
+        executing (the service runs a single runtime at a time), so its
+        in-flight commands can be cancelled safely.
         """
         bot = acknowledgement.get("bot")
-        if (
-            runtime_instance_id is None
-            or runtime_instance_id != self._manifest.runtime_instance_id
-            or acknowledgement.get("state") != "stopped"
-            or not isinstance(bot, dict)
-            or bot.get("state") != "stopped"
-        ):
+        acknowledged_stopped = (
+            acknowledgement.get("state") == "stopped"
+            and isinstance(bot, dict)
+            and bot.get("state") == "stopped"
+        )
+        runtime_replaced = bool(
+            runtime_instance_id is not None
+            and runtime_instance_id != self._manifest.runtime_instance_id
+        )
+        if runtime_instance_id is None or not acknowledged_stopped:
             raise ValueError("RUNTIME_TERMINATION_NOT_CONFIRMED")
         page = await self._repository.read_projection(caller_scope, limit=100)  # type: ignore[attr-defined]
         cancelled: list[str] = []
@@ -375,6 +384,7 @@ class VoyagerGateway:
                 continue
             evidence = {
                 "runtime_instance_id": runtime_instance_id,
+                "runtime_replaced": runtime_replaced,
                 "lifecycle_state": "stopped",
                 "correlation_id": step.correlation_id,
                 "original_outcome_known": False,
