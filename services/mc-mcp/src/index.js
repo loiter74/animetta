@@ -787,7 +787,13 @@ async function _collectInner(block_type, count, mcData, context = {}) {
   context.collection_safety?.enable();
   const safetyPause = error => context.collection_safety?.pending
     || error?.code === 'COLLECTION_SAFETY_PAUSED';
-  const preparation = shouldPrepareUndergroundCollection(
+  // r32: dripstone candidates hang in shallow cave ceilings a few blocks
+  // below the surface entry, and a return-safe shaft cannot carve a stair
+  // into an unsealable cavity roof (every entry refused: "unstable support
+  // below ... air"). Skip shaft preparation for dripstone entirely — its
+  // candidates are reached by navigation plus the GoalLookAtBlock
+  // excavation approach instead of a vertical descent.
+  const preparation = resolvedBlockType === 'pointed_dripstone' ? null : shouldPrepareUndergroundCollection(
     resolvedBlockType,
     count,
     bot.entity.position.y,
