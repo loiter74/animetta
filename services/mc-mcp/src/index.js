@@ -32,6 +32,7 @@ import {
   findPickupItemEntities,
   pickupInventoryCount,
   incompleteCollectionError,
+  resolveDripstoneHarvest,
   isCollectionFluidHazard,
   isSurfaceWood,
   isCollectionSettleHazard,
@@ -880,6 +881,13 @@ async function _collectInner(block_type, count, mcData, context = {}) {
 
       if (!block) break;
       currentTarget = block;
+      // Dripstone is harvested as a unit: prefer a supported stalagmite, and
+      // retarget a hanging column to its ceiling anchor so one dig drops it all.
+      const dripstoneHarvest = resolveDripstoneHarvest(bot, block);
+      if (dripstoneHarvest) {
+        block = dripstoneHarvest.target;
+        currentTarget = block;
+      }
       if (!collectionDigSafety(bot, block).safe) {
         excludedTargets.add(collectionBlockKey(block));
         continue;

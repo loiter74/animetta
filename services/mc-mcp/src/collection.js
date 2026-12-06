@@ -401,8 +401,36 @@ export function configurePickupNavigation(movements, bot) {
 export function collectionExcavationGoal(block) {
   // Surface wood is harvested from visible reach, without climbing to touch it.
   if (isSurfaceWood(block.name)) return null;
+  // A dripstone spike is reached through open cave air: a coordinate goal
+  // would try to stand inside the ceiling cell or the spike itself.
+  if (block.name === 'pointed_dripstone') return null;
   const { x, y, z } = block.position;
   return new pathfinderPkg.goals.GoalGetToBlock(x, y, z);
+}
+
+// Dripstone harvest geometry. A standing spike or stalagmite is dug in place;
+// a hanging column is retargeted to its ceiling anchor, because breaking the
+// anchor drops the whole column while mining a free tip leaves the rest
+// suspended out of reach. Anchors are capped by the known world height.
+export function resolveDripstoneHarvest(bot, block) {
+  if (block?.name !== 'pointed_dripstone' || typeof bot?.blockAt !== 'function') return null;
+  const ceiling = (bot.game?.minY ?? -64) + (bot.game?.height ?? 384);
+  if (bot.blockAt(offsetPosition(block.position, 0, 1, 0))?.name === 'pointed_dripstone') {
+    let anchor = block;
+    for (let i = 1; i < 16 && anchor.position.y + 1 < ceiling; i++) {
+      const above = bot.blockAt(offsetPosition(anchor.position, 0, 1, 0));
+      if (above?.name !== 'pointed_dripstone') break;
+      anchor = above;
+    }
+    return { target: anchor, mode: 'stalactite_anchor' };
+  }
+  let base = block;
+  for (let i = 1; i < 16; i++) {
+    const below = bot.blockAt(offsetPosition(base.position, 0, -1, 0));
+    if (below?.name !== 'pointed_dripstone') break;
+    base = below;
+  }
+  return { target: base, mode: 'stalagmite' };
 }
 
 
@@ -617,8 +645,14 @@ export function collectionDigSafety(bot, block, { standingPosition } = {}) {
         neighbor = neighborPosition.y < ceiling ? bot.blockAt(neighborPosition) : null;
       }
     }
-    if (!neighbor || isLavaBlock(neighbor) || isWaterBlock(neighbor)) {
+    if (!neighbor || isLavaBlock(neighbor)) {
       return { safe: false, reason_code: 'FLUID_BREACH', block: neighbor?.name ?? 'unknown' };
+    }
+    // Breaking a dripstone spike cannot undermine a fluid's own support: the
+    // drop flies free and the water or drip source stays in place. Without
+    // this tolerance every cave stalactite under a drip source is rejected.
+    if (isWaterBlock(neighbor) && block.name !== 'pointed_dripstone') {
+      return { safe: false, reason_code: 'FLUID_BREACH', block: neighbor.name };
     }
   }
   return { safe: true };
