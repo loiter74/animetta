@@ -702,8 +702,8 @@ def test_mainline_default_resume_keeps_full_chain_and_total_budget() -> None:
         "portal",
     ]
     assert mission.objectives[0].dependencies == ()
-    assert mission.budget.max_actions == 156
-    assert mission.budget.max_travel_distance == 3_992
+    assert mission.budget.max_actions == 160
+    assert mission.budget.max_travel_distance == 4_008
     assert mission.budget.max_damage_taken == 18  # iron mining fall allowance + lava burn
     assert mission.budget.max_blocks_changed == 1_502
 
@@ -1312,7 +1312,7 @@ def test_snow_clearance_reservations_fit_the_cast_portal_limits() -> None:
     assert sum(d.maximum_cost.max_blocks_changed for d in decisions) == 30
     assert mission.objectives[-1].budget.max_actions == 20
     assert mission.objectives[-1].budget.max_blocks_changed == 30
-    assert mission.budget.max_actions == 156
+    assert mission.budget.max_actions == 160
     assert mission.budget.max_blocks_changed == 1_502
 
 

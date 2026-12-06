@@ -76,8 +76,10 @@ def build_nether_portal_mission(
         # plus the four target blocks.
         ("deepslate", "acquire", "cobbled_deepslate", 4, 8, 256, 96),
         # Ten empty buckets so the lava supply can accumulate ten full
-        # lava buckets at once (the water bucket is kept separate).
-        ("bucket-stock", "craft", "bucket", 10, 2, 8, 8),
+        # lava buckets at once (the water bucket is kept separate). The
+        # craft batches 3/3/4 so partial iron stock still banks buckets
+        # across missions (attrition losses showed up in r25).
+        ("bucket-stock", "craft", "bucket", 10, 6, 24, 8),
         # Hybrid acquisition: scoop from scouted natural lava first (each
         # scoop explores when no lava is nearby and no-ops gracefully),
         # then drip-farm harvests cover the remainder across retries.

@@ -382,11 +382,24 @@ def nether_preparation_workflows() -> tuple[WorkflowDefinition, ...]:
             intent="craft",
             target="bucket",
             # Same 3x3 crafting-table provisioning as the other table
-            # recipes; a pure craft objective stays zero-damage.
+            # recipes; a pure craft objective stays zero-damage. Batching
+            # into 3/3/4 lets the persistent inventory accumulate across
+            # missions: attrition (deaths lost ingots in r17/r25) can leave
+            # fewer than the 30 ingots a full 10-bucket craft needs, and a
+            # single count=10 call then dies on CRAFT_OUTPUT_UNCONFIRMED
+            # with nothing banked. Each batch crafts as many buckets as the
+            # remaining ingots allow, and the matching checkpoint skips
+            # batches already satisfied.
             steps=(
-                _step("craft", {"recipe": "bucket", "count": 10}, travel=8, blocks=8, damage=0.0),
+                _step("craft", {"recipe": "bucket", "count": 3}, travel=8, blocks=8, damage=0.0),
+                _step("craft", {"recipe": "bucket", "count": 3}, travel=8, blocks=8, damage=0.0),
+                _step("craft", {"recipe": "bucket", "count": 4}, travel=8, blocks=8, damage=0.0),
             ),
-            checkpoints=(_inventory_checkpoint({"bucket": 10}),),
+            checkpoints=(
+                _inventory_checkpoint({"bucket": 3}),
+                _inventory_checkpoint({"bucket": 6}),
+                _inventory_checkpoint({"bucket": 10}),
+            ),
         ),
         WorkflowDefinition(
             workflow_id="survival:lava-bucket-supply",
