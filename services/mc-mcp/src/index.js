@@ -750,6 +750,20 @@ async function _collectInner(block_type, count, mcData, context = {}) {
   const excludedTargets = context.excludedTargets instanceof Set
     ? context.excludedTargets
     : new Set();
+  // Threat-guarded target memory: a vein whose approach keeps raising
+  // UNSAFE_AREA is skipped for a cooling period, across actions and commands
+  // (process-wide store), so retries try another vein instead of marching
+  // into the same guarded cave.
+  const guardedTargets = (globalThis.__mcGuardedTargets ??= new Map());
+  {
+    const nowMs = Date.now();
+    for (const [key, expiry] of guardedTargets) {
+      if (expiry <= nowMs) guardedTargets.delete(key);
+      else if (key.startsWith(`${block_type}|`)) {
+        excludedTargets.add(key.slice(block_type.length + 1));
+      }
+    }
+  }
   const blockIds = resolvedBlockTypes.map((name) => mcData.blocksByName[name].id);
   const matchesAvailableTarget = createCollectionBlockMatcher(
     blockIds,
@@ -820,6 +834,7 @@ async function _collectInner(block_type, count, mcData, context = {}) {
     collected = Math.min(Math.max(0, _inventoryCount(dropItem) - startingCount), count);
     if (collected >= count) break;
     attempts++;
+    let currentTarget = null;
     try {
       // Find block
       let block = discoveredTarget
@@ -864,6 +879,7 @@ async function _collectInner(block_type, count, mcData, context = {}) {
       }
 
       if (!block) break;
+      currentTarget = block;
       if (!collectionDigSafety(bot, block).safe) {
         excludedTargets.add(collectionBlockKey(block));
         continue;
@@ -1014,6 +1030,13 @@ async function _collectInner(block_type, count, mcData, context = {}) {
       if (!safetyPause(error)) throw error;
       await context.collection_safety?.checkpoint();
       // A pause consumes the current original attempt; no retry budget is added.
+      // Whatever vein we were working stays guarded for a cooling period.
+      if (currentTarget) {
+        const guardedTarget = collectionBlockKey(currentTarget);
+        excludedTargets.add(guardedTarget);
+        guardedTargets.set(`${block_type}|${guardedTarget}`, Date.now() + 10 * 60 * 1000);
+        _collectDebug(`remember guarded target=${guardedTarget} type=${block_type}`);
+      }
     }
   }
   if (collected < count) {
