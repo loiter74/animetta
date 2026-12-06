@@ -264,8 +264,8 @@ export function createMineShaft({
     return dirs.sort((a, b) => a.score - b.score);
   }
 
-  function canExcavateTo(positions, destination = null) {
-    if (!Object.keys(bot.entities || {}).length) return true;
+  function excavationThreat(positions, destination = null) {
+    if (!Object.keys(bot.entities || {}).length) return null;
     const key = p => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`;
     const removed = new Set(positions.map(key));
     const preview = Object.create(bot);
@@ -283,8 +283,12 @@ export function createMineShaft({
         ? { name: 'air', boundingBox: 'empty', shapes: [], position: p } : bot.blockAt(p) },
       world: { value: world },
     });
-    return !findHostileThreat(preview, bot.entity.position)
-      && (!destination || !findHostileThreat(preview, destination));
+    return findHostileThreat(preview, bot.entity.position)
+      ?? (destination ? findHostileThreat(preview, destination) : null);
+  }
+
+  function canExcavateTo(positions, destination = null) {
+    return !excavationThreat(positions, destination);
   }
 
   function needsIronPickaxe(blockName = '') {
@@ -488,7 +492,7 @@ export function createMineShaft({
     return false;
   }
 
-  async function digStairStep(preserveReturnPath = false) {
+  async function digStairStep(preserveReturnPath = false, safety = null) {
     const base = standingCell();
     const startY = base.y;
     for (const dir of candidateDirections()) {
@@ -522,7 +526,18 @@ export function createMineShaft({
         continue;
       }
       const excavation = preserveReturnPath ? [returnHeadPos, headPos, feetPos] : [headPos, feetPos];
-      if (!canExcavateTo(excavation, feetPos.offset(.5, 0, .5))) {
+      const previewThreat = excavationThreat(excavation, feetPos.offset(.5, 0, .5));
+      if (previewThreat) {
+        // A hostile covering the step is not a dead end when the collection
+        // safety layer can handle it: hand the threat to the pause/recovery
+        // machinery (bounded melee in a sealed tunnel, retreat elsewhere) and
+        // re-evaluate this direction from the settled scene.
+        if (safety?.requestPause(previewThreat)) {
+          recordStairDiagnosis(
+            `stair dir(${dir.x},${dir.z}) hostile guard requested safety recovery`);
+          await safety.checkpoint();
+          continue;
+        }
         recordStairDiagnosis(`stair dir(${dir.x},${dir.z}) hostile-threat excavation guard`);
         continue;
       }
@@ -708,7 +723,7 @@ export function createMineShaft({
     const deadline = Date.now() + Math.max(180000, depth * 6000);
     const preserveReturnPath = context.preserve_return_path === true;
     const descend = () => preserveReturnPath
-      ? digStairStep(true) : digVerticalStep(() => quotaResult() !== null);
+      ? digStairStep(true, context.collection_safety) : digVerticalStep(() => quotaResult() !== null);
     // r10 incident: with a preserved return path the fallback chain only ever
     // shuffled sideways (moveToSupportedLedge digs a flat 2-high tunnel), so
     // y never dropped and the bot burned its whole block budget on horizontal
@@ -727,7 +742,7 @@ export function createMineShaft({
         try {
           if (preserveReturnPath && stalledWithoutDescent >= 2) {
             // Stop burning budget on sideways ledges; descend for real.
-            attemptedDig = await digStairStep(false);
+            attemptedDig = await digStairStep(false, context.collection_safety);
             if (!attemptedDig) {
               attemptedDig = await digVerticalStep(() => quotaResult() !== null);
             }
@@ -739,14 +754,14 @@ export function createMineShaft({
               attemptedDig = await moveToSupportedLedge();
             }
             if (!attemptedDig && !preserveReturnPath) {
-              attemptedDig = await digStairStep();
+              attemptedDig = await digStairStep(false, context.collection_safety);
             }
             if (!attemptedDig && !findSealBlock()) {
               const harvestedSupport = await harvestEmergencySupportBlock();
               if (harvestedSupport) {
                 attemptedDig = await descend();
                 if (!attemptedDig && !preserveReturnPath) {
-                  attemptedDig = await digStairStep();
+                  attemptedDig = await digStairStep(false, context.collection_safety);
                 }
               }
             }
@@ -760,7 +775,7 @@ export function createMineShaft({
           }
           if (e?.code === 'MINE_SHAFT_HAZARD') {
             attemptedDig = await moveToSupportedLedge();
-            if (!attemptedDig) attemptedDig = await digStairStep(preserveReturnPath);
+            if (!attemptedDig) attemptedDig = await digStairStep(preserveReturnPath, context.collection_safety);
             if (!attemptedDig) throw e;
           }
           if (e && [
