@@ -840,6 +840,7 @@ test('native collection passes the pre-dig inventory threshold to ordinary ore p
     BLOCK_DROP_ITEM: { iron_ore: 'raw_iron' },
     resolveRequestedBlockName: () => 'iron_ore',
     resolveRequestedBlockNames: () => ['iron_ore'],
+    getResourceDefinition: () => null,
     shouldPrepareUndergroundCollection: (resource, count) => {
       assert.equal(resource,'iron_ore'); assert.equal(count,1);
       return { targetY: 52, minimumCobblestone: 0 };

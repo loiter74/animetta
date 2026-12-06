@@ -71,6 +71,7 @@ import {
 } from './placement.js';
 import { locateResource } from './resources/locator.js';
 import {
+  getResourceDefinition,
   resolveRequestedBlockName,
   resolveRequestedBlockNames,
 } from './resources/registry.js';
@@ -783,7 +784,16 @@ async function _collectInner(block_type, count, mcData, context = {}) {
     restrictNavigationHeight(bot.pathfinder.movements, minimumY);
   }
   let discoveredTarget = workTargets?.map(position => bot.blockAt(position)).find(matchesAvailableTarget)
-    ?? findCollectionTarget(bot, blockIds, 32, excludedTargets, matchesAvailableTarget);
+    ?? findCollectionTarget(
+      bot,
+      blockIds,
+      // The registry's per-resource maxDistance (e.g. dripstone's 64 after
+      // local depletion) widens the raw scan; the old hard-coded 32 never
+      // reached the next cave region (r34).
+      getResourceDefinition(resolvedBlockType)?.maxDistance ?? 32,
+      excludedTargets,
+      matchesAvailableTarget,
+    );
   context.collection_safety?.enable();
   const safetyPause = error => context.collection_safety?.pending
     || error?.code === 'COLLECTION_SAFETY_PAUSED';
