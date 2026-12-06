@@ -37,7 +37,7 @@ assert(
 );
 assert(normalizeResourceName('cobblestone') === 'stone', 'cobblestone → stone');
 assert(normalizeResourceName('OAK_LOG') === 'oak_log', 'case-insensitive oak_log');
-assert(normalizeResourceName('dirt') === null, 'dirt → null (unsupported)');
+assert(normalizeResourceName('dirt') === 'dirt', 'dirt → dirt');
 assert(normalizeResourceName('') === null, 'empty → null');
 
 // 掉落物别名必须优先解析到天然来源方块，即使物品名本身也是可放置方块。
@@ -85,12 +85,12 @@ if (resolveRequestedBlockNames) {
 // UNKNOWN_RESOURCE（T3.6 / spec "Reject unknown resource"）
 let threw = null;
 try {
-  getResourceDefinition('dirt');
+  getResourceDefinition('unobtainium');
 } catch (e) {
   threw = e;
 }
-assert(threw && threw.code === 'UNKNOWN_RESOURCE', 'UNKNOWN_RESOURCE thrown for dirt');
-assert(threw && threw.resource === 'dirt', 'UNKNOWN_RESOURCE carries resource');
+assert(threw && threw.code === 'UNKNOWN_RESOURCE', 'UNKNOWN_RESOURCE thrown for unknown resource');
+assert(threw && threw.resource === 'unobtainium', 'UNKNOWN_RESOURCE carries resource');
 
 for (const resource of ['coal_ore', 'iron_ore']) {
   const definition = getResourceDefinition(resource);
@@ -123,12 +123,17 @@ for (const name of [
   'obsidian',
   'gravel',
   'flint',
+  'dirt',
+  'coarse_dirt',
+  'grass_block',
+  'pointed_dripstone',
+  'dripstone',
 ]) {
   assert(getResourceDefinition(name) != null, `supported: ${name}`);
 }
 
 // 元数据完整性（T3.3）
-assert(Object.keys(REGISTRY).length === 18, '18 canonical resources including explicit substitutable logs');
+assert(Object.keys(REGISTRY).length === 20, '20 canonical resources including logs, dirt and dripstone');
 assert(normalizeResourceName('wood') === 'oak_log', 'legacy wood remains exact oak');
 assert(normalizeResourceName('log') === 'oak_log', 'legacy log remains exact oak');
 const allLogs = registry.OVERWORLD_WOOD_TYPES.map(wood => `${wood}_log`);
