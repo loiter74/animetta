@@ -50,13 +50,23 @@ test('a dry stalactite passes dig safety and lava still fails closed', () => {
   assert.equal(safety.block, 'lava');
 });
 
-test('unloaded neighbors still reject dripstone digs', () => {
+test('unloaded border neighbors do not disqualify dripstone but still reject gravel', () => {
   const { bot, target } = dripstoneFixture();
   bot.blockAt = () => null;
-  const safety = collectionDigSafety(bot, target);
-  assert.equal(safety.safe, false);
-  assert.equal(safety.reason_code, 'FLUID_BREACH');
+  assert.equal(collectionDigSafety(bot, target).safe, true,
+    'breaking the spike exposes only its own cell, not the unloaded section');
+  const { registry } = dripstoneFixture();
+  const gravel = Block2(registry, 'gravel', new Vec3(0, 59, 0));
+  assert.equal(collectionDigSafety(bot, gravel).safe, false,
+    'full-cube targets keep fail-closed behavior at unloaded borders');
 });
+
+function Block2(registry, name, position) {
+  const block = prismarineBlock(registry).fromStateId(
+    registry.blocksByName[name].defaultState, 0);
+  block.position = position;
+  return block;
+}
 
 test('stalactite columns retarget to the ceiling anchor for a one-dig collapse', () => {
   const { bot, target } = dripstoneFixture({ anchorY: 65, column: 3 });
@@ -96,12 +106,14 @@ test('the matcher accepts water-capped dripstone before choosing another target'
   assert.equal(matching(target), true);
 });
 
-test('dripstone navigation skips the coordinate goal that would stand inside the spike', () => {
+test('dripstone keeps a dig-through coordinate goal toward its own cell', () => {
   const { bot, target } = dripstoneFixture();
-  assert.equal(collectionExcavationGoal(target), null,
-    'GoalGetToBlock would route into the ceiling cell or the spike cell itself');
-  assert.equal(collectionExcavationGoal({ name: 'stone', position: new Vec3(0, 60, 0) })?.constructor.name,
-    'GoalGetToBlock');
+  const goal = collectionExcavationGoal(target);
+  assert.equal(goal?.constructor.name, 'GoalGetToBlock',
+    'the spike cell is collision-empty, so the pathfinder digs through to it');
+  assert.equal(goal.x, 0); assert.equal(goal.y, target.position.y); assert.equal(goal.z, 0);
+  assert.equal(collectionExcavationGoal({ name: 'oak_log', position: new Vec3(0, 60, 0) }), null,
+    'surface wood still harvests from visible reach without a coordinate goal');
   assert.equal(resolveDripstoneHarvest(bot, { name: 'stone', position: new Vec3(0, 60, 0) }), null,
     'non-dripstone targets keep the shared collection flow');
 });

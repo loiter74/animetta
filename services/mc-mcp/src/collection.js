@@ -401,10 +401,9 @@ export function configurePickupNavigation(movements, bot) {
 export function collectionExcavationGoal(block) {
   // Surface wood is harvested from visible reach, without climbing to touch it.
   if (isSurfaceWood(block.name)) return null;
-  // A dripstone spike is reached through open cave air: a coordinate goal
-  // would try to stand inside the ceiling cell or the spike itself.
-  if (block.name === 'pointed_dripstone') return null;
   const { x, y, z } = block.position;
+  // A dripstone spike is collision-empty, so its own cell is a valid stand
+  // target: the dig-through route excavates the surrounding stone en route.
   return new pathfinderPkg.goals.GoalGetToBlock(x, y, z);
 }
 
@@ -645,8 +644,14 @@ export function collectionDigSafety(bot, block, { standingPosition } = {}) {
         neighbor = neighborPosition.y < ceiling ? bot.blockAt(neighborPosition) : null;
       }
     }
-    if (!neighbor || isLavaBlock(neighbor)) {
-      return { safe: false, reason_code: 'FLUID_BREACH', block: neighbor?.name ?? 'unknown' };
+    if (!neighbor) {
+      // A dripstone spike exposes only its own cell when broken, so an
+      // unloaded border neighbor cannot make that dig a fluid breach.
+      if (block.name === 'pointed_dripstone') continue;
+      return { safe: false, reason_code: 'FLUID_BREACH', block: 'unknown' };
+    }
+    if (isLavaBlock(neighbor)) {
+      return { safe: false, reason_code: 'FLUID_BREACH', block: neighbor.name };
     }
     // Breaking a dripstone spike cannot undermine a fluid's own support: the
     // drop flies free and the water or drip source stays in place. Without
