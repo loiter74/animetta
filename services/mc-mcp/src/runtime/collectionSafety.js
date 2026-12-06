@@ -25,6 +25,42 @@ export function createCollectionSafety({
   const unsafe = details => new OperationScopeError(
     'UNSAFE_AREA', '采集避险出口已失效或剩余预算不足，已停止当前动作。', details,
   );
+  // Last-resort melee defense for sealed spaces: the tunnel has no retreat
+  // candidate, so either the hostile falls or the collection does. Bounded by
+  // swing count, a health floor and the abort signal; never recurses into the
+  // checkpoint hook (this recovery already owns the pause).
+  const engageThreat = async threat => {
+    const entity = bot.entities?.[threat?.entity_id];
+    if (!entity || typeof bot.attack !== 'function') return false;
+    if ((threat.distance ?? Infinity) > 12) return false;
+    const healthFloor = Math.max(6, bot.health * 0.4);
+    for (let swing = 0; swing < 12; swing++) {
+      signal?.throwIfAborted();
+      if (bot.health <= healthFloor) return false;
+      const current = findHostileThreat(bot);
+      if (!current) return true;
+      const target = bot.entities[current.entity_id] ?? entity;
+      if ((current.distance ?? Infinity) > 3) {
+        try {
+          await navigate(bot, {
+            x: target.position.x, y: target.position.y, z: target.position.z,
+          }, { operation_scope: scope, signal });
+        } catch {
+          return false;
+        }
+      }
+      signal?.throwIfAborted();
+      if (bot.health <= healthFloor) return false;
+      try {
+        await bot.lookAt(target.position.offset(0, 1, 0), true);
+        bot.attack(target);
+      } catch {
+        return false;
+      }
+      await new Promise(resolve => setTimeout(resolve, 1200));
+    }
+    return !findHostileThreat(bot);
+  };
   return {
     enable() { if (!disposed) enabled = true; },
     get pending() { return pause !== null; },
@@ -81,6 +117,12 @@ export function createCollectionSafety({
         }
         if (!current.policy) {
           const threat = findHostileThreat(bot);
+          if (await engageThreat(threat)) {
+            pause = null;
+            recoveryCount++;
+            scope.reportPhase('recovering', { reason_code: 'HOSTILE_ENGAGED', count: recoveryCount, threat });
+            return true;
+          }
           throw unsafe({
             reason: 'no_retreat_candidate',
             retreat_candidates: ordered.length,
