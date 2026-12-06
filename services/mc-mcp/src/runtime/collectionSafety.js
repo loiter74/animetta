@@ -22,8 +22,8 @@ export function createCollectionSafety({
     const distance = center.distanceTo(bot.entity.position);
     return distance + MOVEMENT_STOPPING_RESERVE < budget.max_travel_distance - motionUsage.travel;
   };
-  const unsafe = () => new OperationScopeError(
-    'UNSAFE_AREA', '采集避险出口已失效或剩余预算不足，已停止当前动作。',
+  const unsafe = details => new OperationScopeError(
+    'UNSAFE_AREA', '采集避险出口已失效或剩余预算不足，已停止当前动作。', details,
   );
   return {
     enable() { if (!disposed) enabled = true; },
@@ -61,7 +61,7 @@ export function createCollectionSafety({
           throw error;
         }
         scope.checkpoint();
-        if (disposed) throw unsafe();
+        if (disposed) throw unsafe({ reason: 'disposed' });
         // Braking can already put the player behind cover or outside warning
         // range. Decide from this settled scene before requiring an escape.
         if (!findHostileThreat(bot)) {
@@ -79,12 +79,27 @@ export function createCollectionSafety({
           const policy = available(destination) && createRetreatPolicy(bot, destination);
           if (policy) { current.destination = destination; current.policy = policy; break; }
         }
-        if (!current.policy) throw unsafe();
+        if (!current.policy) {
+          const threat = findHostileThreat(bot);
+          throw unsafe({
+            reason: 'no_retreat_candidate',
+            retreat_candidates: ordered.length,
+            travel_remaining: budget.max_travel_distance - motionUsage.travel,
+            threat,
+          });
+        }
         current.retreating = true;
         await navigate(bot, current.destination, { operation_scope: scope, signal, retreat_policy: current.policy });
         signal?.throwIfAborted();
         scope.checkpoint();
-        if (findHostileThreat(bot)) throw unsafe();
+        const lingering = findHostileThreat(bot);
+        if (lingering) {
+          throw unsafe({
+            reason: 'retreat_did_not_clear_threat',
+            destination: current.destination,
+            threat: lingering,
+          });
+        }
         pause = null;
         recoveryCount++;
         scope.reportPhase('recovering', {
