@@ -153,7 +153,7 @@
             },
             "max_damage_taken": {
               "default": 0,
-              "maximum": 20,
+              "maximum": 24,
               "minimum": 0,
               "title": "Max Damage Taken",
               "type": "number"
@@ -3233,7 +3233,7 @@
         },
         "max_damage_taken": {
           "default": 0,
-          "maximum": 20,
+          "maximum": 24,
           "minimum": 0,
           "title": "Max Damage Taken",
           "type": "number"

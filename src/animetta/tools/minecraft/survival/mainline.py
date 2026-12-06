@@ -139,9 +139,11 @@ def build_nether_portal_mission(
                         "iron-pickaxe": 0,
                         "bucket-stock": 0,
                         # Underground mining spans dozens of ore batches and
-                        # honest falls: one deep-fall allowance (six hearts)
-                        # keeps a survivable misstep from ending the mission.
-                        "iron": 6,
+                        # honest falls: r27 measured a single misstep costing
+                        # eight points, so the allowance must exceed one
+                        # fall to keep a survivable misstep from ending the
+                        # mission in a wedged contract violation.
+                        "iron": 10,
                         "lava-supply": 2,
                     }.get(objective_id, 1),
                 ),

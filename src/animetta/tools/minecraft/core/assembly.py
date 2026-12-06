@@ -148,7 +148,9 @@ def _budget_policy(config: MinecraftConfig) -> ModeBudgetPolicy:
         mission=limits(192, 20, 512, 1_536, 60 * 60_000).model_copy(
             update={
                 "max_travel_distance": float(config.safety.max_mission_travel_distance),
-                "max_damage_taken": 18.0,
+                # Iron mining's honest fall allowance (r27: one misstep
+                # measured at 8) pushes the chain total past the old 18.
+                "max_damage_taken": 22.0,
             }
         ),
     )

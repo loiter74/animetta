@@ -75,7 +75,7 @@ class AutonomyPolicy(_FrozenModel):
     max_new_skills: int = Field(default=0, ge=0, le=16)
     max_duration_ms: int = Field(default=0, ge=0, le=3_600_000)
     max_travel_distance: float = Field(default=0, ge=0, le=10_000)
-    max_damage_taken: float = Field(default=0, ge=0, le=20)
+    max_damage_taken: float = Field(default=0, ge=0, le=24)
     max_blocks_changed: int = Field(default=0, ge=0, le=4096)
     max_budget_rebalances: int = Field(
         default=0,

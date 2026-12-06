@@ -635,14 +635,23 @@ class CommandExecutor:
                     outcome_known=True,
                     world_may_have_changed=True,
                 ) from exc
-            await self._repository.update_step_state(step_id, "unknown")  # type: ignore[attr-defined]
+            await self._repository.update_step_state(step_id, "settled")  # type: ignore[attr-defined]
+            # A contract-violation receipt is still a complete receipt: the
+            # runtime reported the overshoot itself and the receipt explains
+            # every mutation, so the step is settled (never replayed) and the
+            # command fails terminally. Routing this to blocked_unknown would
+            # wedge the controller in quarantine with no exit (r27: a mining
+            # fall overshot a tight damage envelope and nothing could unblock
+            # it, because there is no "reconciliation" that un-overshoots a
+            # budget). The honest exit is a terminal failure plus a bigger
+            # envelope on the next attempt.
             raise _error(
                 "BUDGET_CONTRACT_VIOLATION",
                 str(exc),
                 phase="verification",
-                outcome_known=False,
+                outcome_known=True,
                 world_may_have_changed=True,
-                operator_action="quarantine runtime and reconcile budget usage",
+                operator_action="enlarge the step envelope before retrying; the overshooting receipt is settled",
                 details={
                     "step_id": step_id,
                     "correlation_id": correlation_id,

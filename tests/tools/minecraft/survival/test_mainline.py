@@ -704,7 +704,7 @@ def test_mainline_default_resume_keeps_full_chain_and_total_budget() -> None:
     assert mission.objectives[0].dependencies == ()
     assert mission.budget.max_actions == 160
     assert mission.budget.max_travel_distance == 4_008
-    assert mission.budget.max_damage_taken == 18  # iron mining fall allowance + lava burn
+    assert mission.budget.max_damage_taken == 22  # iron mining fall allowance + lava burn
     assert mission.budget.max_blocks_changed == 1_502
 
 

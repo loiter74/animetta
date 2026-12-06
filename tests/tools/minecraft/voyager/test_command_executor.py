@@ -1140,7 +1140,7 @@ async def test_partial_collection_error_retains_settled_budget_and_observation()
     assert (await repository.get_step("step-1")).state == "settled"
 
 
-async def test_budget_overrun_preserves_valid_receipt_before_quarantine() -> None:
+async def test_budget_overrun_settles_valid_receipt_as_terminal_contract_failure() -> None:
     repository = InMemoryCommandJournal()
     executor = CommandExecutor(
         runtime=Runtime(repository),
@@ -1164,11 +1164,14 @@ async def test_budget_overrun_preserves_valid_receipt_before_quarantine() -> Non
             account=BudgetAccount(limit=budget()),
         )
     persisted = await repository.get_step("step-1")
-    assert persisted is not None and persisted.state == "unknown"
+    # The overshooting receipt is complete evidence: settle the step (never
+    # replayed) and fail the command terminally instead of wedging it in
+    # blocked_unknown with no exit (r27 quarantine incident).
+    assert persisted is not None and persisted.state == "settled"
     assert persisted.receipt["budget_usage"]["max_travel_distance"] == 2
     assert caught.value.error.code == "BUDGET_CONTRACT_VIOLATION"
     assert caught.value.error.details["actual_usage"]["max_travel_distance"] == 2
-    assert caught.value.error.outcome_known is False
+    assert caught.value.error.outcome_known is True
 
 
 async def test_enforced_budget_stop_settles_as_honest_budget_error() -> None:

@@ -374,9 +374,22 @@ class VoyagerGateway:
         )
         if runtime_instance_id is None or not acknowledged_stopped:
             raise ValueError("RUNTIME_TERMINATION_NOT_CONFIRMED")
-        page = await self._repository.read_projection(caller_scope, limit=100)  # type: ignore[attr-defined]
+        # Page through the full projection: a scope that has run many missions
+        # keeps its oldest hundred commands permanently in the first page, so
+        # a freshly blocked command would be invisible to a single-page read
+        # (r27) and the termination recovery would silently miss it.
+        commands: list = []
+        cursor: str | None = None
+        while True:
+            page = await self._repository.read_projection(  # type: ignore[attr-defined]
+                caller_scope, limit=100, cursor=cursor
+            )
+            commands.extend(page.commands)
+            if page.next_cursor is None:
+                break
+            cursor = page.next_cursor
         cancelled: list[str] = []
-        for command in page.commands:
+        for command in commands:
             if command.state is not CommandState.BLOCKED_UNKNOWN:
                 continue
             step = await self._repository.latest_step(command.command_id)
