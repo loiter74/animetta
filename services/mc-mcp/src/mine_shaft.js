@@ -495,16 +495,29 @@ export function createMineShaft({
       const feetPos = base.offset(dir.x, -1, dir.z);
       const headPos = feetPos.offset(0, 1, 0);
       const support = bot.blockAt(feetPos.offset(0, -1, 0));
-      if (!isStableSupport(support)) continue;
+      if (!isStableSupport(support)) {
+        recordStairDiagnosis(
+          `stair dir(${dir.x},${dir.z}) unstable support below ${feetPos.offset(0, -1, 0).toArray?.() ?? ''}${support?.name ?? 'unknown'}`);
+        continue;
+      }
 
       const feetBlock = bot.blockAt(feetPos);
       const headBlock = bot.blockAt(headPos);
-      if (isFluidHazard(feetBlock) || isFluidHazard(headBlock)) continue;
+      if (isFluidHazard(feetBlock) || isFluidHazard(headBlock)) {
+        recordStairDiagnosis(`stair dir(${dir.x},${dir.z}) fluid hazard`);
+        continue;
+      }
       const returnHeadPos = headPos.offset(0, 1, 0);
       const returnHead = preserveReturnPath ? bot.blockAt(returnHeadPos) : null;
-      if (preserveReturnPath && !isClear(returnHead) && !isSolid(returnHead)) continue;
+      if (preserveReturnPath && !isClear(returnHead) && !isSolid(returnHead)) {
+        recordStairDiagnosis(`stair dir(${dir.x},${dir.z}) return headroom blocked`);
+        continue;
+      }
       const excavation = preserveReturnPath ? [returnHeadPos, headPos, feetPos] : [headPos, feetPos];
-      if (!canExcavateTo(excavation, feetPos.offset(.5, 0, .5))) continue;
+      if (!canExcavateTo(excavation, feetPos.offset(.5, 0, .5))) {
+        recordStairDiagnosis(`stair dir(${dir.x},${dir.z}) hostile-threat excavation guard`);
+        continue;
+      }
       try {
         // A downward step needs this extra headroom to be climbed in reverse.
         if (preserveReturnPath) await digIfNeeded(returnHead);
@@ -524,7 +537,10 @@ export function createMineShaft({
         );
       }
 
-      if (!await advanceIntoSideStep(feetPos)) continue;
+      if (!await advanceIntoSideStep(feetPos)) {
+        recordStairDiagnosis(`stair dir(${dir.x},${dir.z}) pathfinder refused step entry`);
+        continue;
+      }
       await waitForGround(1500);
       await waitForStableY(1800, 3);
 
@@ -639,6 +655,13 @@ export function createMineShaft({
       .reduce((total, item) => total + (item.count || 0), 0);
   }
 
+  // Shared between mineShaft's loop and digStairStep's per-direction guards so
+  // a stuck descent reports why each candidate stair direction was refused.
+  let stairDiagnosis = [];
+  const recordStairDiagnosis = (reason) => {
+    if (stairDiagnosis.length < 8) stairDiagnosis.push(reason);
+  };
+
   async function waitForSurvivalThreatToClear() {
     for (let check = 0; getSurvivalThreat(); check += 1) {
       assertDryState();
@@ -678,6 +701,13 @@ export function createMineShaft({
     const preserveReturnPath = context.preserve_return_path === true;
     const descend = () => preserveReturnPath
       ? digStairStep(true) : digVerticalStep(() => quotaResult() !== null);
+    // r10 incident: with a preserved return path the fallback chain only ever
+    // shuffled sideways (moveToSupportedLedge digs a flat 2-high tunnel), so
+    // y never dropped and the bot burned its whole block budget on horizontal
+    // corridors. After two stalled iterations, trade the guaranteed return
+    // path for actual descent: a plain stair step, then a vertical shaft.
+    let stalledWithoutDescent = 0;
+    stairDiagnosis = [];
     try {
       await waitForGround(3000);
       while (standingCell().y > targetY && Date.now() < deadline) {
@@ -687,21 +717,29 @@ export function createMineShaft({
         if (completedQuota) return completedQuota;
         let attemptedDig = false;
         try {
-          attemptedDig = await descend();
-          const completedQuotaAfterDescent = quotaResult();
-          if (completedQuotaAfterDescent) return completedQuotaAfterDescent;
-          if (!attemptedDig) {
-            attemptedDig = await moveToSupportedLedge();
-          }
-          if (!attemptedDig && !preserveReturnPath) {
-            attemptedDig = await digStairStep();
-          }
-          if (!attemptedDig && !findSealBlock()) {
-            const harvestedSupport = await harvestEmergencySupportBlock();
-            if (harvestedSupport) {
-              attemptedDig = await descend();
-              if (!attemptedDig && !preserveReturnPath) {
-                attemptedDig = await digStairStep();
+          if (preserveReturnPath && stalledWithoutDescent >= 2) {
+            // Stop burning budget on sideways ledges; descend for real.
+            attemptedDig = await digStairStep(false);
+            if (!attemptedDig) {
+              attemptedDig = await digVerticalStep(() => quotaResult() !== null);
+            }
+          } else {
+            attemptedDig = await descend();
+            const completedQuotaAfterDescent = quotaResult();
+            if (completedQuotaAfterDescent) return completedQuotaAfterDescent;
+            if (!attemptedDig) {
+              attemptedDig = await moveToSupportedLedge();
+            }
+            if (!attemptedDig && !preserveReturnPath) {
+              attemptedDig = await digStairStep();
+            }
+            if (!attemptedDig && !findSealBlock()) {
+              const harvestedSupport = await harvestEmergencySupportBlock();
+              if (harvestedSupport) {
+                attemptedDig = await descend();
+                if (!attemptedDig && !preserveReturnPath) {
+                  attemptedDig = await digStairStep();
+                }
               }
             }
           }
@@ -733,6 +771,8 @@ export function createMineShaft({
           err.code = 'MINE_SHAFT_STUCK';
           err.currentY = currentY;
           err.targetY = targetY;
+          err.details = { stair_diagnosis: stairDiagnosis,
+            stalled_iterations: stalledWithoutDescent };
           throw err;
         }
         stopMovement();
@@ -741,6 +781,7 @@ export function createMineShaft({
         const curY = standingCell().y;
         if (curY === lastY) {
           if (bot.entity.onGround || attemptedDig) stuck++;
+          stalledWithoutDescent += 1;
           if (stuck > 6) {
             const err = new Error(
               `mine_shaft stuck above target: y=${curY}, target=${targetY}`
@@ -748,10 +789,14 @@ export function createMineShaft({
             err.code = 'MINE_SHAFT_STUCK';
             err.currentY = curY;
             err.targetY = targetY;
+            err.details = { stair_diagnosis: stairDiagnosis,
+              stalled_iterations: stalledWithoutDescent };
             throw err;
           }
         } else {
           stuck = 0;
+          stalledWithoutDescent = 0;
+          stairDiagnosis = [];
           lastY = curY;
         }
       }
