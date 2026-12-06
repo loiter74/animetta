@@ -340,7 +340,13 @@ def nether_preparation_workflows() -> tuple[WorkflowDefinition, ...]:
             target="pointed_dripstone",
             steps=(
                 _step(
-                    "collect", {"block_type": "pointed_dripstone", "count": 1}, travel=192, blocks=4
+                    # Dripstone caves sit near y=40: the step itself must be
+                    # able to dig the whole ~24-block overburden shaft from
+                    # the surface, not just pluck the target.
+                    "collect",
+                    {"block_type": "pointed_dripstone", "count": 1},
+                    travel=192,
+                    blocks=96,
                 ),
             ),
             collection_targets=(InventoryThreshold(item="pointed_dripstone", quantity=1),),
@@ -363,7 +369,9 @@ def nether_preparation_workflows() -> tuple[WorkflowDefinition, ...]:
                     "collect",
                     {"block_type": "cobbled_deepslate", "count": 4},
                     travel=256,
-                    blocks=12,
+                    # Deepslate only generates below y=0: a full descent
+                    # shaft from the surface plus the four target blocks.
+                    blocks=96,
                 ),
             ),
             collection_targets=(InventoryThreshold(item="cobbled_deepslate", quantity=4),),
