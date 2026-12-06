@@ -28,7 +28,12 @@ def propose_recovery_move(
     from animetta.tools.minecraft.voyager.strategies.base import ExecuteStep
 
     position = observation.position
-    travel_limit = min(16.0, remaining.max_travel_distance - 2)
+    # Real pathing between columns detours around cliffs and jumps, so the
+    # envelope needs headroom well beyond the straight-line hop: accept
+    # columns within 60% of the cap (r22 evidence: 8-block columns failed a
+    # 16-block envelope once pathing detours plus the stopping reserve were
+    # priced in).
+    travel_limit = min(48.0, remaining.max_travel_distance - 4)
     if (
         position is None
         or not all(isfinite(v) for v in (position.x, position.y, position.z))
@@ -43,7 +48,7 @@ def propose_recovery_move(
     for dx, dz in ((8, 0), (8, 8), (0, 8), (-8, 8), (-8, 0), (-8, -8), (0, -8), (8, -8)):
         x, z = anchor[0] + dx, anchor[2] + dz
         distance = dist((position.x, position.z), (x, z))
-        if (x, z) in attempted or not 3 <= distance <= travel_limit - 2:
+        if (x, z) in attempted or not 3 <= distance <= travel_limit * 0.6:
             continue
         return ExecuteStep(
             capability="explore_surface",

@@ -435,7 +435,9 @@ def test_sparse_search_failure_explores_without_skipping_work_or_replenishing_bu
     assert recovered is not None
     move = strategy.propose(recovered, observation)
     assert move.capability == "explore_surface" and move.parameters == {"x": 8, "z": 0}
-    assert move.maximum_cost.max_travel_distance == 16
+    # Pathing detours plus the stopping reserve need real headroom over the
+    # straight-line hop (r22: an 8-block column failed a 16-block envelope).
+    assert move.maximum_cost.max_travel_distance == 48
     assert recovered["strategy_state"]["step_index"] == 0
     assert recovered["recovery_decisions"][0]["receipt_hash"] == "a" * 64
     assert "pending_recovery_move" not in state
