@@ -66,9 +66,10 @@ def build_nether_portal_mission(
         ("cauldron", "craft", "cauldron", 1, 3, 8, 8),
         # Reaching dripstone caves means digging ~24 blocks of overburden
         # from the surface down to y~40 plus a long tunnel to the nearest
-        # cluster: the envelope must cover shaft + tunnel (the nearest
-        # measured cluster sat ~70 blocks away at the end of a fresh shaft).
-        ("dripstone", "acquire", "pointed_dripstone", 1, 8, 320, 320),
+        # cluster: the envelope must cover shaft + tunnel, and enough
+        # actions to relocate twice when nearer clusters turn out mined
+        # out (r29) — the bounded search itself reaches 64 blocks.
+        ("dripstone", "acquire", "pointed_dripstone", 1, 12, 320, 320),
         # Dirt is shovel-free grass/dirt peeling near the surface, but 32
         # blocks with walking between patches still spends real dig budget.
         ("portal-mold", "acquire", "dirt", 32, 8, 192, 64),

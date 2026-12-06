@@ -164,9 +164,12 @@ export const REGISTRY = {
     targetY: 40,
     requiredTool: 'hand',
     strategies: ['memory_first', 'cave_scan', 'safe_descent', 'spiral_scan'],
-    maxDistance: 48,
-    attemptBudget: 6,
-    timeBudgetMs: 30000,
+    // r29: every dripstone cluster within 48 blocks of the established
+    // mine was either harvested or sits above an unsealable cavity, so the
+    // bounded search must reach the next cave region.
+    maxDistance: 64,
+    attemptBudget: 8,
+    timeBudgetMs: 45000,
   },
   diamond_ore: {
     canonical: 'diamond_ore',

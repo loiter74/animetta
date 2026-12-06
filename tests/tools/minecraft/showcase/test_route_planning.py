@@ -111,7 +111,7 @@ def test_route_does_not_require_full_chain_if_verified_inputs_already_exist():
     mission = compile_draft(
         {"route": ["portal"]}, {"lava_bucket": 10, "flint_and_steel": 1, "cobbled_deepslate": 4}
     )
-    assert len(mission.objectives) == 1 and mission.budget.max_actions == 160
+    assert len(mission.objectives) == 1 and mission.budget.max_actions == 164
 
 
 @pytest.mark.parametrize("extra", ["mission_id", "coordinates", "blueprint", "budget"])
@@ -533,4 +533,4 @@ async def test_r102_feedback_names_the_missing_task_within_the_original_two_prop
     )
     assert result.mission is not None and len(calls) == len(result.attempts) == 2
     assert [obj.objective_id for obj in result.mission.objectives] == ROUTE
-    assert result.mission.budget.max_actions == 160
+    assert result.mission.budget.max_actions == 164
