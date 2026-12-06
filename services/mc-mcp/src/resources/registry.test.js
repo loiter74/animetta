@@ -133,7 +133,13 @@ for (const name of [
 }
 
 // 元数据完整性（T3.3）
-assert(Object.keys(REGISTRY).length === 20, '20 canonical resources including logs, dirt and dripstone');
+assert(Object.keys(REGISTRY).length === 21, '21 canonical resources including logs, dirt and dripstone');
+assert(normalizeResourceName('cobbled_deepslate') === 'cobbled_deepslate',
+  'cobbled_deepslate is its own resource (not stone: stone drops cobblestone and targets y50)');
+assert(normalizeResourceName('deepslate') === 'cobbled_deepslate',
+  'deepslate block resolves to the cobbled_deepslate resource');
+assert(REGISTRY.cobbled_deepslate.targetY <= 8,
+  'deepslate generates below y8; preparation must shaft to the true layer');
 assert(normalizeResourceName('wood') === 'oak_log', 'legacy wood remains exact oak');
 assert(normalizeResourceName('log') === 'oak_log', 'legacy log remains exact oak');
 const allLogs = registry.OVERWORLD_WOOD_TYPES.map(wood => `${wood}_log`);

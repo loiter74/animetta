@@ -72,6 +72,23 @@ export const REGISTRY = {
     attemptBudget: 6,
     timeBudgetMs: 25000,
   },
+  // cobbled_deepslate used to alias into `stone`, whose blocks only contain
+  // natural stone (dropping cobblestone) and whose targetY 50/observed+2 rule
+  // sent preparation shafts at near-surface stone. Deepslate generates below
+  // y=8, so it needs its own definition; declared after `stone` so this
+  // entry's alias wins the ALIAS_TO_CANONICAL overwrite order.
+  cobbled_deepslate: {
+    canonical: 'cobbled_deepslate',
+    aliases: ['cobbled_deepslate', 'deepslate'],
+    blocks: ['deepslate', 'cobbled_deepslate'],
+    drops: ['cobbled_deepslate'],
+    category: 'deep_ore',
+    preferredY: { min: -64, max: 8 },
+    targetY: 0,
+    requiredTool: 'wooden_pickaxe',
+    strategies: ['memory_first', 'cave_scan', 'safe_descent', 'branch_mine', 'spiral_scan'],
+    maxDistance: 48, attemptBudget: 6, timeBudgetMs: 30000,
+  },
   coal_ore: {
     canonical: 'coal_ore',
     aliases: ['coal_ore', 'deepslate_coal_ore', 'coal'],
