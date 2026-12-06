@@ -494,11 +494,19 @@ export function createMineShaft({
     for (const dir of candidateDirections()) {
       const feetPos = base.offset(dir.x, -1, dir.z);
       const headPos = feetPos.offset(0, 1, 0);
-      const support = bot.blockAt(feetPos.offset(0, -1, 0));
+      const supportPos = feetPos.offset(0, -1, 0);
+      const support = bot.blockAt(supportPos);
       if (!isStableSupport(support)) {
+        // A cave below the candidate step is a geometry problem, not a
+        // dead end: seal the gap with a cobblestone footing (the same
+        // seal blocks the vertical shaft already uses) and step onto it.
+        if (!await placeBlockAtAir(supportPos)) {
+          recordStairDiagnosis(
+            `stair dir(${dir.x},${dir.z}) unstable support below ${supportPos.toArray?.() ?? ''}${support?.name ?? 'unknown'} (seal failed)`);
+          continue;
+        }
         recordStairDiagnosis(
-          `stair dir(${dir.x},${dir.z}) unstable support below ${feetPos.offset(0, -1, 0).toArray?.() ?? ''}${support?.name ?? 'unknown'}`);
-        continue;
+          `stair dir(${dir.x},${dir.z}) placed cavity support at ${supportPos.toArray?.() ?? ''}`);
       }
 
       const feetBlock = bot.blockAt(feetPos);
