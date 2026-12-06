@@ -28,11 +28,15 @@ export function createCollectionSafety({
   // Last-resort melee defense for sealed spaces: the tunnel has no retreat
   // candidate, so either the hostile falls or the collection does. Bounded by
   // swing count, a health floor and the abort signal; never recurses into the
-  // checkpoint hook (this recovery already owns the pause).
+  // checkpoint hook (this recovery already owns the pause). The engage gate
+  // spans the whole warning radius — anything that trips the alert is fair
+  // game to close on, otherwise threats linger in the 12–24 m dead zone where
+  // neither retreat nor defense applies.
   const engageThreat = async threat => {
     const entity = bot.entities?.[threat?.entity_id];
     if (!entity || typeof bot.attack !== 'function') return false;
-    if ((threat.distance ?? Infinity) > 12) return false;
+    const engageRange = threat?.warning_radius ?? 24;
+    if ((threat.distance ?? Infinity) > engageRange) return false;
     const healthFloor = Math.max(6, bot.health * 0.4);
     for (let swing = 0; swing < 12; swing++) {
       signal?.throwIfAborted();
