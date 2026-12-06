@@ -705,7 +705,7 @@ def test_mainline_default_resume_keeps_full_chain_and_total_budget() -> None:
     assert mission.budget.max_actions == 156
     assert mission.budget.max_travel_distance == 3_864
     assert mission.budget.max_damage_taken == 18  # iron mining fall allowance + lava burn
-    assert mission.budget.max_blocks_changed == 1_094
+    assert mission.budget.max_blocks_changed == 1_278
 
 
 def test_casting_preparation_reserves_iron_before_lava_harvest() -> None:
@@ -1313,7 +1313,7 @@ def test_snow_clearance_reservations_fit_the_cast_portal_limits() -> None:
     assert mission.objectives[-1].budget.max_actions == 20
     assert mission.objectives[-1].budget.max_blocks_changed == 30
     assert mission.budget.max_actions == 156
-    assert mission.budget.max_blocks_changed == 1_094
+    assert mission.budget.max_blocks_changed == 1_278
 
 
 def test_water_pool_is_a_single_typed_capability_step() -> None:

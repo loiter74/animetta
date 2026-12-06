@@ -64,9 +64,16 @@ def build_nether_portal_mission(
         ("water-bucket", "acquire", "water_bucket", 1, 4, 128, 8),
         ("ignition", "craft", "flint_and_steel", 1, 8, 128, 64),
         ("cauldron", "craft", "cauldron", 1, 3, 8, 8),
-        ("dripstone", "acquire", "pointed_dripstone", 1, 8, 192, 8),
-        ("portal-mold", "acquire", "dirt", 32, 8, 192, 48),
-        ("deepslate", "acquire", "cobbled_deepslate", 4, 8, 256, 16),
+        # Reaching dripstone caves means digging ~24 blocks of overburden
+        # from the surface down to y~40: the envelope must cover the whole
+        # shaft (same lesson as the coal/iron tunneling budgets).
+        ("dripstone", "acquire", "pointed_dripstone", 1, 8, 192, 96),
+        # Dirt is shovel-free grass/dirt peeling near the surface, but 32
+        # blocks with walking between patches still spends real dig budget.
+        ("portal-mold", "acquire", "dirt", 32, 8, 192, 64),
+        # Cobbled deepslate only generates below y=0: a full descent shaft
+        # plus the four target blocks.
+        ("deepslate", "acquire", "cobbled_deepslate", 4, 8, 256, 96),
         # Ten empty buckets so the lava supply can accumulate ten full
         # lava buckets at once (the water bucket is kept separate).
         ("bucket-stock", "craft", "bucket", 10, 2, 8, 8),
