@@ -59,7 +59,7 @@ def test_outcome_contract_redistributes_exact_original_caps_and_keeps_portal_pro
     old = build_nether_portal_mission(mission_id=mission.mission_id, home=(0, 64, 0))
     assert mission.budget == old.budget
     assert mission.budget.max_actions == 156
-    assert mission.budget.max_travel_distance == 3864
+    assert mission.budget.max_travel_distance == 3992
     assert mission.autonomy.max_new_skills == 1
     assert len(mission.objectives) == 1
     assert (

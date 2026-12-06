@@ -340,13 +340,13 @@ def nether_preparation_workflows() -> tuple[WorkflowDefinition, ...]:
             target="pointed_dripstone",
             steps=(
                 _step(
-                    # Dripstone caves sit near y=40: the step itself must be
-                    # able to dig the whole ~24-block overburden shaft from
-                    # the surface, not just pluck the target.
+                    # Dripstone caves sit near y=40 and the nearest cluster
+                    # measured ~70 blocks away: the step must cover the
+                    # whole shaft plus the approach tunnel.
                     "collect",
                     {"block_type": "pointed_dripstone", "count": 1},
-                    travel=192,
-                    blocks=96,
+                    travel=320,
+                    blocks=320,
                 ),
             ),
             collection_targets=(InventoryThreshold(item="pointed_dripstone", quantity=1),),
