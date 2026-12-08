@@ -64,6 +64,17 @@ def is_minecraft_narration_turn(metadata: Mapping[str, Any] | None) -> bool:
     )
 
 
+def _first_nonquestion_sentence(text: str) -> str:
+    """Normalize whitespace, reject question text, and keep one sentence."""
+    normalized = " ".join(text.split())
+    if not normalized or "？" in normalized or "?" in normalized:
+        return ""
+    endings = [index for index, char in enumerate(normalized) if char in "。！!"]
+    if endings:
+        normalized = normalized[: endings[0] + 1]
+    return normalized
+
+
 def constrain_minecraft_narration_response(
     text: str,
     *,
@@ -72,13 +83,10 @@ def constrain_minecraft_narration_response(
     """Keep one non-question narration sentence within its speech budget."""
 
     bounded_limit = min(max(2, max_chars), MINECRAFT_NARRATION_REPLY_MAX_CHARS)
-    normalized = " ".join(text.split())
-    if not normalized or "？" in normalized or "?" in normalized:
-        return ""
-    endings = [index for index, char in enumerate(normalized) if char in "。！!"]
-    if endings:
-        normalized = normalized[: endings[0] + 1]
-    return constrain_livestream_response(normalized, max_chars=bounded_limit)
+    return constrain_livestream_response(
+        _first_nonquestion_sentence(text),
+        max_chars=bounded_limit,
+    )
 
 
 def constrain_proactive_topic_response(
@@ -90,13 +98,10 @@ def constrain_proactive_topic_response(
     """Enforce one non-question sentence and reject exact recent repeats."""
     if max_chars > PROACTIVE_TOPIC_REPLY_MAX_CHARS:
         max_chars = PROACTIVE_TOPIC_REPLY_MAX_CHARS
-    normalized = " ".join(text.split())
-    if not normalized or "？" in normalized or "?" in normalized:
-        return ""
-    endings = [index for index, char in enumerate(normalized) if char in "。！!"]
-    if endings:
-        normalized = normalized[: endings[0] + 1]
-    bounded = constrain_livestream_response(normalized, max_chars=max_chars)
+    bounded = constrain_livestream_response(
+        _first_nonquestion_sentence(text),
+        max_chars=max_chars,
+    )
     fingerprint = normalize_proactive_topic_text(bounded)
     if fingerprint and any(
         fingerprint == normalize_proactive_topic_text(previous) for previous in recent_outputs

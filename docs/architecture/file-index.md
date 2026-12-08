@@ -1,6 +1,6 @@
 # Animetta 文件索引
 
-扫描日期：2026-10-10（Asia/Shanghai）；2026-10-25 清理已删除文件条目。用于后续架构定位与阅读导航；目录职责参考现有 module-map.md 和根目录 AGENTS.md，文件列表来自当前工作区。职责说明不代表已逐文件验证依赖关系。
+扫描日期：2026-10-10（Asia/Shanghai）；2026-10-25 清理已删除文件条目；2026-12-08 清理 tech_tree 已删除条目。用于后续架构定位与阅读导航；目录职责参考现有 module-map.md 和根目录 AGENTS.md，文件列表来自当前工作区。职责说明不代表已逐文件验证依赖关系。
 
 扫描基线提交：`f53f6a891e62f156700660b37ee46d5c5fbd888f`。共 **1922** 个文件；索引自身计入。
 
@@ -2387,10 +2387,8 @@
 
 - [src/animetta/tools/minecraft/tech_tree/__init__.py](../../src/animetta/tools/minecraft/tech_tree/__init__.py)
 - [src/animetta/tools/minecraft/tech_tree/adapter.py](../../src/animetta/tools/minecraft/tech_tree/adapter.py)
-- [src/animetta/tools/minecraft/tech_tree/defaults.py](../../src/animetta/tools/minecraft/tech_tree/defaults.py)
 - [src/animetta/tools/minecraft/tech_tree/graph.py](../../src/animetta/tools/minecraft/tech_tree/graph.py)
 - [src/animetta/tools/minecraft/tech_tree/models.py](../../src/animetta/tools/minecraft/tech_tree/models.py)
-- [src/animetta/tools/minecraft/tech_tree/report.py](../../src/animetta/tools/minecraft/tech_tree/report.py)
 
 #### src/animetta/tools/minecraft/voyager
 
@@ -3060,10 +3058,6 @@
 
 - [tests/tools/minecraft/survival/__init__.py](../../tests/tools/minecraft/survival/__init__.py)
 - [tests/tools/minecraft/survival/test_models.py](../../tests/tools/minecraft/survival/test_models.py)
-
-#### tests/tools/minecraft/tech_tree
-
-- [tests/tools/minecraft/tech_tree/__init__.py](../../tests/tools/minecraft/tech_tree/__init__.py)
 
 #### tests/tools/minecraft/voyager
 

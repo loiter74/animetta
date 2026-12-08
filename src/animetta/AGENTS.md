@@ -1,12 +1,12 @@
 # ANIMA BACKEND — PYTHON PACKAGE
 
-**Generated:** 2026-05-31
-**Commit:** cdd4a5f
+**Generated:** 2026-12-08
+**Commit:** 71f0989e
 
 > Parent: [../AGENTS.md](../AGENTS.md) — root project conventions and anti-patterns.
 
 ## OVERVIEW
-Python backend for Anima VTuber — Starlette + LangGraph + Socket.IO ASGI orchestration with plugin-based provider architecture. ~423 files, 30K+ lines, max depth 3.
+Python backend for Anima VTuber — Starlette + LangGraph + Socket.IO ASGI orchestration with plugin-based provider architecture. ~527 files, 89K+ lines, max depth 3.
 
 ## STRUCTURE
 ```
@@ -18,15 +18,21 @@ src/animetta/
 │   └── server/              # WebSocket routes + sessions
 ├── services/                # → see services/AGENTS.md (FLAT — no speech/ or intelligence/)
 │   ├── llm/                 # Language models (deepseek, openai, glm, ollama, local_lora)
-│   ├── asr/                 # Speech recognition (funasr, faster_whisper, glm, mock)
-│   ├── tts/                 # Text-to-speech (core/contrib layered, 9 providers)
+│   ├── asr/                 # Speech recognition (funasr, faster_whisper, glm, mimo, mock)
+│   ├── tts/                 # Text-to-speech (core/contrib layered)
 │   ├── vad/                 # Voice activity detection (silero, mock)
 │   ├── vc/                  # Voice conversion (RVC, mock)
 │   ├── separation/          # Audio source separation (Demucs, mock)
 │   ├── audio/               # Audio processing pipeline
 │   ├── live2d/              # Live2D action queue + viseme sync
 │   ├── singing/             # RVC/SVC singing pipeline
-│   ├── live/                # Bilibili danmaku livestream
+│   ├── bilibili/            # Bilibili danmaku livestream (listener, reply pipeline, memes)
+│   ├── dialogue/            # Strict two-pass dialogue contracts + services
+│   ├── earth/               # Private Earth exploration capability
+│   ├── effects/             # Expression effect runtime
+│   ├── humor/               # Humor Agent
+│   ├── program_script/      # Configurable linear livestream program scripts
+│   ├── scene_analysis/      # Cached room-level livestream scene analysis
 │   └── meme/                # Meme pattern detection
 ├── memory/                  # → see memory/AGENTS.md (V2 atom-based)
 │   └── v2/                  # AtomStore + CompileEngine + Metabolism
@@ -38,7 +44,8 @@ src/animetta/
 │   ├── analyzers/           # Keyword + LLM-based emotion extraction
 │   ├── mappers/             # Emotion → Live2D parameter mapping
 │   └── strategies/          # Duration/intensity/position strategies
-├── tools/                   # Tool calling + MCP bridge + game-bot/Minecraft adapters
+├── tools/                   # Tool calling + MCP bridge + game-bot/Minecraft/Earth adapters
+│   ├── earth/               # Earth tool adapter
 │   ├── gamebot/             # Generic game-bot contracts/client/stdio transport
 │   └── minecraft/           # Minecraft-specific Python adapters and orchestration
 ├── notifier/                # Alert channels (Discord, Feishu, Email)
@@ -71,7 +78,7 @@ src/animetta/
 - **ConfigStore**: Workaround for LangGraph config limitation — use `state.get("_config", {})`
 
 ## NOTES
-- ~423 Python files, 30K+ lines, max depth 3
+- ~527 Python files, 89K+ lines, max depth 3
 - `orchestration/server` is the application composition boundary; route modules remain transport adapters
 - Services are FLAT (no `speech/` or `intelligence/` nesting)
 - Provider configs at `config/providers/{type}/` mirror `services/{type}/`

@@ -208,6 +208,25 @@ ReplyProcessor = Callable[[ReplyCandidate], Awaitable[None]]
 ReplyTerminalDropSink = Callable[[ReplyCandidate, str], None]
 
 
+async def _cancel_media_turn(candidate: ReplyCandidate) -> None:
+    """Release the candidate's media slot, if one was acquired."""
+    if candidate.media_turn is not None:
+        await candidate.media_turn.cancel()
+
+
+def _apply_terminal_drop(
+    metrics: ReplyMetrics,
+    sink: ReplyTerminalDropSink | None,
+    candidate: ReplyCandidate,
+    reason: str,
+) -> None:
+    """Count one terminal outcome for an admitted candidate and notify the sink."""
+    metrics.dropped[reason] += 1
+    metrics.admitted_dropped[reason] += 1
+    if sink is not None:
+        sink(candidate, reason)
+
+
 class ReplyWorker:
     """Process admitted replies serially while isolating item failures."""
 
@@ -238,16 +257,14 @@ class ReplyWorker:
             if candidate is None:
                 return
             if candidate.generation_id != self._generation_id:
-                if candidate.media_turn is not None:
-                    await candidate.media_turn.cancel()
+                await _cancel_media_turn(candidate)
                 self._record_terminal_drop(candidate, "stale_generation")
                 continue
             if (
                 self._max_message_age_seconds is not None
                 and self._clock() - candidate.message.timestamp > self._max_message_age_seconds
             ):
-                if candidate.media_turn is not None:
-                    await candidate.media_turn.cancel()
+                await _cancel_media_turn(candidate)
                 self._record_terminal_drop(candidate, "expired")
                 continue
 
@@ -262,8 +279,7 @@ class ReplyWorker:
                     succeeded = True
                     break
                 except asyncio.CancelledError:
-                    if candidate.media_turn is not None:
-                        await candidate.media_turn.cancel()
+                    await _cancel_media_turn(candidate)
                     self._record_terminal_drop(candidate, "cancelled")
                     raise
                 except Exception as exc:
@@ -278,8 +294,7 @@ class ReplyWorker:
                             type(exc).__name__,
                         )
                         continue
-                    if candidate.media_turn is not None:
-                        await candidate.media_turn.cancel()
+                    await _cancel_media_turn(candidate)
                     self._metrics.reply_failure += 1
                     self._metrics.dropped["reply_failed"] += 1
                     logger.error(
@@ -298,10 +313,7 @@ class ReplyWorker:
             )
 
     def _record_terminal_drop(self, candidate: ReplyCandidate, reason: str) -> None:
-        self._metrics.dropped[reason] += 1
-        self._metrics.admitted_dropped[reason] += 1
-        if self._terminal_drop_sink is not None:
-            self._terminal_drop_sink(candidate, reason)
+        _apply_terminal_drop(self._metrics, self._terminal_drop_sink, candidate, reason)
 
     async def stop(self) -> None:
         """Stop after already queued items are drained."""
@@ -356,28 +368,11 @@ class DanmakuReplyRuntime:
         if generation_id == self._generation_id:
             return
 
-        queue = self._queue
-        tasks = self._worker_tasks
-        if queue is not None:
-            for candidate in await queue.drain():
-                if candidate.media_turn is not None:
-                    await candidate.media_turn.cancel()
-                self._record_terminal_drop(candidate, "stale_generation")
-            await queue.close()
-        for task in tasks:
-            if not task.done():
-                task.cancel()
-        for task in tasks:
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
-
-        self._queue = None
-        self._worker_tasks = []
+        await self._shutdown_queue("stale_generation")
         self._generation_id = generation_id
         self._submission_sequence = 0
         self._active_replies = 0
         self._media_coordinator = OrderedReplyMediaCoordinator()
-        self.metrics.queue_depth = 0
 
     async def submit(
         self,
@@ -423,8 +418,7 @@ class DanmakuReplyRuntime:
             queue.put_wait(candidate) if self._policy.mode == "exhaustive" else queue.put(candidate)
         )
         if not result.accepted:
-            if candidate.media_turn is not None:
-                await candidate.media_turn.cancel()
+            await _cancel_media_turn(candidate)
             self.metrics.dropped[result.reason or "queue_rejected"] += 1
             return ReplySubmissionResult(
                 admitted=False,
@@ -433,8 +427,7 @@ class DanmakuReplyRuntime:
             )
         self.metrics.admitted += 1
         if result.evicted is not None:
-            if result.evicted.media_turn is not None:
-                await result.evicted.media_turn.cancel()
+            await _cancel_media_turn(result.evicted)
             self._record_terminal_drop(result.evicted, "queue_evicted")
         self.metrics.queue_depth = queue.qsize
         self.metrics.max_queue_depth = max(
@@ -451,13 +444,16 @@ class DanmakuReplyRuntime:
 
     async def close(self) -> None:
         """Cancel all reply work and release owned queue resources."""
+        await self._shutdown_queue("cancelled")
+
+    async def _shutdown_queue(self, drop_reason: str) -> None:
+        """Drain queued candidates, record their terminal drops, and stop workers."""
         queue = self._queue
         tasks = self._worker_tasks
         if queue is not None:
             for candidate in await queue.drain():
-                if candidate.media_turn is not None:
-                    await candidate.media_turn.cancel()
-                self._record_terminal_drop(candidate, "cancelled")
+                await _cancel_media_turn(candidate)
+                _apply_terminal_drop(self.metrics, self._terminal_drop_sink, candidate, drop_reason)
             await queue.close()
         for task in tasks:
             if not task.done():
@@ -498,10 +494,7 @@ class DanmakuReplyRuntime:
             )
 
     def _record_terminal_drop(self, candidate: ReplyCandidate, reason: str) -> None:
-        self.metrics.dropped[reason] += 1
-        self.metrics.admitted_dropped[reason] += 1
-        if self._terminal_drop_sink is not None:
-            self._terminal_drop_sink(candidate, reason)
+        _apply_terminal_drop(self.metrics, self._terminal_drop_sink, candidate, reason)
 
     async def _process_candidate(self, candidate: ReplyCandidate) -> None:
         self._active_replies += 1
